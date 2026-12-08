@@ -1,0 +1,364 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>퍼즐 시계</title>
+<meta name="description" content="조각들이 1초마다 움직이며 지금 시각의 칸만 남기는 퍼즐 시계. 교실 TV와 스마트 칠판용.">
+<meta name="claude:search" content="조각 퍼즐로 지금 시각을 보여 주는 시계입니다. 1초마다 조각들이 미끄러져 오전·오후, 시, 분, 초 칸만 비워 두고, 옆에 바늘 시계와 숫자 시계를 함께 보여 줍니다. 펜토미노 시계, 퍼즐 달력과 비슷합니다.">
+<meta name="theme-color" content="#f4f1ea">
+<style>
+  :root{--bg:#f4f1ea;--ink:#2b2a27;--sub:#77736a;--frame:#333230;--cell:#fbfaf6;--cell2:#f1ede2;--blank:#e6e0d3;
+    --ap:#b8452f;--h:#2f5d8a;--m:#2f7a3e;--s:#6a4fa8;--face:#fffdf8;--rim:#333230;--hole:rgba(224,180,60,.9);--panel:#fff;--line:#e3ded2}
+  :root.dark{--bg:#1c1b1a;--ink:#f2efe8;--sub:#a29d92;--frame:#121211;--cell:#2d2c2a;--cell2:#363431;--blank:#232220;
+    --ap:#ff8a7a;--h:#8fbef0;--m:#8fd39a;--s:#c3a9f0;--face:#262523;--rim:#121211;--hole:rgba(255,214,120,.75);--panel:#2a2927;--line:#3a3835}
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);overflow:hidden;
+    font-family:"Pretendard","Apple SD Gothic Neo","Noto Sans KR","Malgun Gothic",sans-serif;transition:background .3s,color .3s}
+  button,select{font:inherit;font-size:15px;color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:9px;padding:7px 12px;cursor:pointer}
+  @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+</style>
+</head>
+<body>
+<style>
+  .app{height:100%;display:flex;flex-direction:column;padding:16px 24px}
+  header{display:flex;align-items:center;justify-content:space-between;gap:12px;flex:none}
+  h1{font-size:22px;margin:0;letter-spacing:-.5px;white-space:nowrap}
+  header button{white-space:nowrap}
+  @media (max-width:520px){ .app{padding:12px} .date{display:none} h1{font-size:19px} header button{padding:6px 10px;font-size:14px} }
+  .hd-r{display:flex;align-items:center;gap:10px}
+  .date{color:var(--sub);font-size:15px;white-space:nowrap}
+  main{flex:1;min-height:0;display:flex;align-items:center;justify-content:center;gap:clamp(20px,4vw,64px)}
+  main.col{flex-direction:column;gap:18px}
+  @media (hover:hover){button:hover{border-color:#a9a293;transform:translateY(-1px);box-shadow:0 3px 8px rgba(0,0,0,.1)}}
+  button{transition:transform .12s,box-shadow .12s,border-color .12s}
+</style>
+<div class="app">
+  <header>
+    <h1>퍼즐 시계</h1>
+    <div class="hd-r"><span class="date" id="date"></span><button id="bFull">전체 화면</button><button id="bSet">설정</button></div>
+  </header>
+  <main id="main">
+
+<!-- 퍼즐 판 -->
+<style>
+  .frame{background:var(--frame);border-radius:18px;padding:12px;flex:none;
+    box-shadow:0 10px 24px rgba(0,0,0,.22),inset 0 2px 0 rgba(255,255,255,.07),inset 0 -3px 0 rgba(0,0,0,.25)}
+  #board{position:relative}
+  .cell{position:absolute;border-radius:6px;background:var(--cell);box-shadow:inset 0 2px 3px rgba(0,0,0,.13);
+    display:flex;align-items:center;justify-content:center;font-weight:800;letter-spacing:-.5px;user-select:none;transition:box-shadow .3s}
+  :root.dark .cell{box-shadow:inset 0 2px 3px rgba(0,0,0,.45)}
+  .cell.ap{color:var(--ap)}.cell.h{color:var(--h)}.cell.m{color:var(--m)}.cell.s{color:var(--s)}
+  .cell.t{background:var(--cell2)}
+  .cell.x{background:var(--blank)}
+  .cell.hole{box-shadow:inset 0 0 0 3px var(--hole),0 0 14px rgba(224,180,60,.35)}
+  .sq{position:absolute}
+  .pc{position:absolute;left:0;top:0;pointer-events:none;filter:drop-shadow(0 2px 2px rgba(0,0,0,.32));will-change:transform,opacity}
+</style>
+<div class="frame"><div id="board"></div></div>
+
+<!-- 옆 시계 -->
+<style>
+  .side{display:flex;flex-direction:column;align-items:center;gap:14px;flex:none}
+  .side svg{display:block}
+  .digital{font-weight:800;letter-spacing:-1px;font-variant-numeric:tabular-nums;white-space:nowrap}
+  .digital .sec{color:var(--sub)}
+  .read{color:var(--sub);text-align:center;line-height:1.6}
+  .read b{font-weight:700}
+  .read .ap{color:var(--ap)}.read .h{color:var(--h)}.read .m{color:var(--m)}.read .s{color:var(--s)}
+  .hidden{display:none!important}
+</style>
+<div class="side" id="side">
+  <svg id="ana" viewBox="0 0 300 300"></svg>
+  <div class="digital" id="digi"></div>
+  <div class="read" id="read"></div>
+</div>
+  </main>
+</div>
+
+<!-- 설정 -->
+<style>
+  .sheet{position:fixed;inset:0;background:rgba(0,0,0,.35);display:flex;align-items:flex-start;justify-content:flex-end;padding:64px 24px;z-index:20}
+  .panel{background:var(--panel);color:var(--ink);border-radius:14px;padding:6px 16px;width:min(360px,100%);box-shadow:0 12px 30px rgba(0,0,0,.25)}
+  .opt{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:12px 0;border-bottom:1px solid var(--line)}
+  .opt:last-child{border-bottom:0}
+  .seg{display:flex;border:1px solid var(--line);border-radius:9px;overflow:hidden;flex:none}
+  .seg button{border:0;border-radius:0;padding:6px 10px;font-size:14px;background:transparent;box-shadow:none!important;transform:none!important}
+  .seg button.on{background:var(--ink);color:var(--bg)}
+  .foot{font-size:12px;color:var(--sub);text-align:center;padding:10px 0 6px}
+</style>
+<div class="sheet hidden" id="sheet">
+  <div class="panel" id="panel">
+    <div class="opt"><span>옆 시계</span><div class="seg" data-k="side"><button data-v="both">둘 다</button><button data-v="ana">바늘</button><button data-v="digi">숫자</button><button data-v="none">숨기기</button></div></div>
+    <div class="opt"><span>빈칸 읽기 도움</span><div class="seg" data-k="read"><button data-v="1">보이기</button><button data-v="0">숨기기</button></div></div>
+    <div class="opt"><span>화면</span><div class="seg" data-k="theme"><button data-v="auto">기기 따라</button><button data-v="light">밝게</button><button data-v="dark">어둡게</button></div></div>
+    <div class="opt"><span>조각 움직임</span><div class="seg" data-k="move"><button data-v="1">부드럽게</button><button data-v="0">바로</button></div></div>
+    <div class="foot">만든 사람 음악적체육인</div>
+  </div>
+</div>
+
+<script>
+{
+// ===== 판과 조각 =====
+var DATA = {"layout":[["X1","X2","X3","b0","X4","X5","d0","X6","X7"],["X8","H1","H2","b1","b2","b3","d1","d2","d3"],["X9","H3","H4","b4","b5","b6","d4","d5","d6"],["AM","H5","H6","b7","b8","b9","d7","d8","d9"],["PM","H7","H8","a0","a1","c0","c1","X10","X11"],["X12","H9","H10","a2","a3","c2","c3","X13","X14"],["X15","H11","H12","a4","a5","c4","c5","X16","X17"]],"order":[[6,0],[5,0],[4,0],[3,0],[2,0],[1,0],[0,0],[6,1],[5,1],[4,1],[3,1],[2,1],[1,1],[0,1],[6,2],[5,2],[4,2],[3,2],[2,2],[1,2],[0,2],[6,3],[5,3],[4,3],[3,3],[2,3],[1,3],[0,3],[6,4],[5,4],[4,4],[3,4],[2,4],[1,4],[0,4],[6,5],[5,5],[4,5],[3,5],[2,5],[1,5],[0,5],[6,6],[5,6],[4,6],[3,6],[2,6],[1,6],[0,6],[6,7],[5,7],[4,7],[3,7],[2,7],[1,7],[0,7],[6,8],[5,8],[4,8],[3,8],[2,8],[1,8],[0,8]]};
+var LAYOUT = DATA.layout, ROWS = LAYOUT.length, COLS = LAYOUT[0].length;
+var SHAPES = {
+  F:[[0,1],[0,2],[1,0],[1,1],[2,1]], I:[[0,0],[1,0],[2,0],[3,0],[4,0]], L:[[0,0],[1,0],[2,0],[3,0],[3,1]],
+  N:[[0,1],[1,1],[2,0],[2,1],[3,0]], P:[[0,0],[0,1],[1,0],[1,1],[2,0]], T:[[0,0],[0,1],[0,2],[1,1],[2,1]],
+  U:[[0,0],[0,2],[1,0],[1,1],[1,2]], V:[[0,0],[1,0],[2,0],[2,1],[2,2]], W:[[0,0],[1,0],[1,1],[2,1],[2,2]],
+  Z:[[0,0],[0,1],[1,1],[2,1],[2,2]], t4:[[0,0],[0,1],[0,2],[1,1]], i3:[[0,0],[1,0],[2,0]]
+};
+// 하루 86,400개 시각이 모두 풀리는 것을 미리 확인한 조각 묶음
+var PIECES = ['U','V','T','Z','N','F','P','W','I','L','t4','i3'];
+var COLORS = ['#5b8fb9','#d07a4f','#6aa56a','#b5649a','#d4a536','#4fa3a0','#8a77c4','#c85b5b','#7f8f4a','#9a7b5c','#c97f9a','#6c8c8c'];
+
+// 칸 번호: 계산이 빠른 순서(DATA.order)대로
+var IDX = [], RC = DATA.order, N = RC.length, TOK = [];
+for (var r=0;r<ROWS;r++){ IDX.push([]); for (var c=0;c<COLS;c++) IDX[r].push(-1); }
+RC.forEach(function(p,i){ IDX[p[0]][p[1]] = i; TOK.push(LAYOUT[p[0]][p[1]]); });
+var CELL_OF = {}; TOK.forEach(function(t,i){ CELL_OF[t]=i; });
+
+function norm(cs){ var mr=1e9,mc=1e9; cs.forEach(function(x){ if(x[0]<mr)mr=x[0]; if(x[1]<mc)mc=x[1]; });
+  return cs.map(function(x){return [x[0]-mr,x[1]-mc];}).sort(function(a,b){return a[0]-b[0]||a[1]-b[1];}); }
+function orients(s){ var out=[],seen={},cur=norm(s);
+  for (var f=0;f<2;f++){ for (var k=0;k<4;k++){ var key=JSON.stringify(cur); if(!seen[key]){seen[key]=1;out.push(cur);} cur=norm(cur.map(function(x){return [x[1],-x[0]];})); }
+    cur=norm(cur.map(function(x){return [x[0],-x[1]];})); }
+  return out; }
+var BY = []; for (var i=0;i<N;i++) BY.push([]);
+PIECES.forEach(function(nm,p){ orients(SHAPES[nm]).forEach(function(o){
+  for (var r=0;r<ROWS;r++) for (var c=0;c<COLS;c++){ var cs=[],ok=true;
+    for (var j=0;j<o.length;j++){ var rr=r+o[j][0], cc=c+o[j][1]; if(rr>=ROWS||cc>=COLS||IDX[rr][cc]<0){ok=false;break;} cs.push(IDX[rr][cc]); }
+    if (ok) BY[Math.min.apply(null,cs)].push({p:p,cells:cs}); }
+});});
+
+// fixed[p] = 그대로 둘 조각 자리(없으면 null)
+function solve(holes, fixed, limit){
+  var used=new Uint8Array(N), pu=new Uint8Array(PIECES.length), sol=fixed.slice(), nodes=0;
+  holes.forEach(function(h){ used[h]=1; });
+  for (var p=0;p<fixed.length;p++) if (fixed[p]){ for (var k=0;k<fixed[p].cells.length;k++){ if(used[fixed[p].cells[k]]) return null; used[fixed[p].cells[k]]=1; } pu[p]=1; }
+  function rec(){
+    if (++nodes>limit) return -1;
+    var cell=-1; for (var i=0;i<N;i++) if(!used[i]){cell=i;break;}
+    if (cell<0) return 1;
+    var l=BY[cell];
+    for (var k=0;k<l.length;k++){ var pl=l[k]; if (pu[pl.p]) continue;
+      var ok=true; for (var j=0;j<pl.cells.length;j++) if(used[pl.cells[j]]){ok=false;break;}
+      if (!ok) continue;
+      for (j=0;j<pl.cells.length;j++) used[pl.cells[j]]=1; pu[pl.p]=1; sol[pl.p]=pl;
+      var res=rec(); if (res!==0) return res;
+      for (j=0;j<pl.cells.length;j++) used[pl.cells[j]]=0; pu[pl.p]=0; sol[pl.p]=null;
+    }
+    return 0;
+  }
+  return rec()===1 ? sol : null;
+}
+function dist(a,b){ return Math.abs(RC[a][0]-RC[b][0])+Math.abs(RC[a][1]-RC[b][1]); }
+// 앞 시각의 자리에서 되도록 적게 움직이는 새 답 찾기
+// 1) 새로 비워야 할 칸을 덮은 조각은 꼭 움직이고, 2) 가까운 조각을 1개, 2개… 순서로 더 풀어 보며 가장 적게 움직이는 답을 고름
+function combos(arr,k,start,acc,out){ if(acc.length===k){out.push(acc.slice());return out;} for(var i=start;i<arr.length;i++){acc.push(arr[i]);combos(arr,k,i+1,acc,out);acc.pop();} return out; }
+function nextSolution(prev, prevHoles, holes){
+  if (prev){
+    var changed=holes.filter(function(h){return prevHoles.indexOf(h)<0;}).concat(prevHoles.filter(function(h){return holes.indexOf(h)<0;}));
+    var must=[], near=[];
+    prev.forEach(function(pl,p){
+      if (pl.cells.some(function(c){return holes.indexOf(c)>=0;})) { must.push(p); return; }
+      var d=1e9; pl.cells.forEach(function(c){ changed.forEach(function(q){ var x=dist(c,q); if(x<d)d=x; }); });
+      if (d<=4) near.push([d,p]);
+    });
+    near.sort(function(a,b){return a[0]-b[0];}); near=near.slice(0,11).map(function(x){return x[1];});
+    var t0=Date.now();
+    for (var k=0;k<=7 && Date.now()-t0<350;k++){
+      var cs=combos(near,k,0,[],[]);
+      for (var ci=0;ci<cs.length && Date.now()-t0<350;ci++){
+        var rel=must.concat(cs[ci]);
+        var fixed=prev.map(function(pl,p){ return rel.indexOf(p)>=0 ? null : pl; });
+        var s=solve(holes, fixed, 8000); if (s) return s;
+      }
+    }
+    var radii=[1,2,3,4];
+    for (var ri=0;ri<radii.length;ri++){
+      var fixed2=prev.map(function(pl){
+        for (var q=0;q<pl.cells.length;q++){ var c=pl.cells[q]; if (holes.indexOf(c)>=0) return null;
+          for (var z=0;z<changed.length;z++) if (dist(c,changed[z])<=radii[ri]) return null; }
+        return pl; });
+      var s2=solve(holes, fixed2, 40000); if (s2) return s2;
+    }
+  }
+  return solve(holes, PIECES.map(function(){return null;}), 5e6);
+}
+
+// ===== 시각 =====
+var WEEK=['일','월','화','수','목','금','토'];
+function timeParts(d){
+  var h=d.getHours(), m=d.getMinutes(), s=d.getSeconds();
+  return {pm:h>=12, h12:(h%12)||12, m:m, s:s, d:d};
+}
+function holesOf(t){
+  return [CELL_OF[t.pm?'PM':'AM'], CELL_OF['H'+t.h12], CELL_OF['a'+Math.floor(t.m/10)], CELL_OF['b'+(t.m%10)],
+          CELL_OF['c'+Math.floor(t.s/10)], CELL_OF['d'+(t.s%10)]];
+}
+
+// ===== 설정 =====
+var S={side:'both', read:'1', theme:'auto', move:'1'};
+try{ Object.assign(S, JSON.parse(localStorage.getItem('puzzleClock')||'{}')); }catch(e){}
+function saveS(){ try{ localStorage.setItem('puzzleClock', JSON.stringify(S)); }catch(e){} }
+var mq=window.matchMedia('(prefers-color-scheme: dark)');
+function applyS(){
+  var dark = S.theme==='dark' || (S.theme==='auto' && mq.matches);
+  document.documentElement.classList.toggle('dark', dark);
+  document.querySelector('meta[name=theme-color]').content = dark ? '#1c1b1a' : '#f4f1ea';
+  document.getElementById('ana').classList.toggle('hidden', !(S.side==='both'||S.side==='ana'));
+  document.getElementById('digi').classList.toggle('hidden', !(S.side==='both'||S.side==='digi'));
+  document.getElementById('read').classList.toggle('hidden', S.read!=='1' || S.side==='none');
+  document.getElementById('side').classList.toggle('hidden', S.side==='none' && S.read!=='1');
+  document.querySelectorAll('.seg').forEach(function(sg){ sg.querySelectorAll('button').forEach(function(b){ b.classList.toggle('on', S[sg.dataset.k]===b.dataset.v); }); });
+  layout();
+}
+document.querySelectorAll('.seg').forEach(function(sg){ sg.querySelectorAll('button').forEach(function(b){
+  b.onclick=function(){ S[sg.dataset.k]=b.dataset.v; saveS(); applyS(); }; }); });
+document.getElementById('bSet').onclick=function(){ document.getElementById('sheet').classList.remove('hidden'); };
+document.getElementById('sheet').onclick=function(e){ if(e.target.id==='sheet') this.classList.add('hidden'); };
+document.getElementById('bFull').onclick=function(){
+  try{ if (!document.fullscreenElement) document.documentElement.requestFullscreen().catch(function(){}); else document.exitFullscreen(); }catch(e){}
+};
+document.addEventListener('fullscreenchange', function(){ document.getElementById('bFull').textContent = document.fullscreenElement ? '전체 화면 끄기' : '전체 화면'; });
+if (mq.addEventListener) mq.addEventListener('change', applyS);
+
+// ===== 판 그리기 =====
+var board=document.getElementById('board'), CS=60, cellEls=[], pieceEls=[];
+function label(t){
+  if (t==='AM') return ['오전','ap']; if (t==='PM') return ['오후','ap'];
+  var k=t[0], n=+t.slice(1);
+  if (k==='H') return [n+'시','h'];
+  if (k==='a') return [(n?n*10:'00')+'분','m t'];
+  if (k==='b') return [n+'분','m'];
+  if (k==='c') return [(n?n*10:'00')+'초','s t'];
+  if (k==='d') return [n+'초','s'];
+  return ['','x'];
+}
+function buildBoard(){
+  board.innerHTML=''; cellEls=[]; pieceEls=[];
+  RC.forEach(function(p,i){ var lb=label(TOK[i]), el=document.createElement('div'); el.className='cell '+lb[1]; el.textContent=lb[0]; board.appendChild(el); cellEls.push(el); });
+  PIECES.forEach(function(nm,p){ var w=document.createElement('div'); w.className='pc'; board.appendChild(w); pieceEls.push(w); });
+}
+function placeCells(){
+  var g=Math.max(1,Math.round(CS*0.03));
+  board.style.width=(CS*COLS)+'px'; board.style.height=(CS*ROWS)+'px';
+  RC.forEach(function(p,i){ var el=cellEls[i];
+    el.style.left=(p[1]*CS+g)+'px'; el.style.top=(p[0]*CS+g)+'px'; el.style.width=(CS-2*g)+'px'; el.style.height=(CS-2*g)+'px';
+    el.style.fontSize=Math.round(CS*(el.textContent.length>=3?0.25:0.3))+'px'; });
+}
+// 조각 그리기: 조각은 늘 같은 모양 하나로 그려 두고, 돌리기·뒤집기·옮기기를 한 번에 부드럽게 움직임
+var BASE=PIECES.map(function(nm){ return norm(SHAPES[nm]); }), STATE=[];
+function baseHTML(p){
+  var b=BASE[p], bh=0, bw=0, has={}, h='', g=Math.max(1,Math.round(CS*0.03)), rad=CS*0.14, e=Math.max(1,Math.round(CS*0.05));
+  b.forEach(function(x){ has[x[0]+','+x[1]]=1; if(x[0]+1>bh)bh=x[0]+1; if(x[1]+1>bw)bw=x[1]+1; });
+  b.forEach(function(x){
+    var T=has[(x[0]-1)+','+x[1]], B=has[(x[0]+1)+','+x[1]], L=has[x[0]+','+(x[1]-1)], R=has[x[0]+','+(x[1]+1)];
+    var sh=[]; if(!T) sh.push('inset 0 '+e+'px 0 rgba(255,255,255,.22)'); if(!B) sh.push('inset 0 -'+e+'px 0 rgba(0,0,0,.16)');
+    if(!L) sh.push('inset '+e+'px 0 0 rgba(255,255,255,.14)'); if(!R) sh.push('inset -'+e+'px 0 0 rgba(0,0,0,.1)');
+    h+='<div class="sq" style="left:'+(x[1]*CS-bw*CS/2+(L?0:g))+'px;top:'+(x[0]*CS-bh*CS/2+(T?0:g))+'px;width:'+(CS-(L?0:g)-(R?0:g))+'px;height:'+(CS-(T?0:g)-(B?0:g))+'px;'+
+       'background:'+COLORS[p]+';border-radius:'+((!T&&!L)?rad:0)+'px '+((!T&&!R)?rad:0)+'px '+((!B&&!R)?rad:0)+'px '+((!B&&!L)?rad:0)+'px;box-shadow:'+sh.join(',')+'"></div>';
+  });
+  return h;
+}
+// 기본 모양을 몇 도 돌리고 뒤집어야 이 자리 모양이 되는지 (가능한 답 모두)
+function orientsFor(p, localKey){
+  var b=BASE[p], bh=0, bw=0, out=[];
+  b.forEach(function(x){ if(x[0]+1>bh)bh=x[0]+1; if(x[1]+1>bw)bw=x[1]+1; });
+  [1,-1].forEach(function(f){ [0,90,180,270].forEach(function(dg){
+    var t=dg*Math.PI/180, cs=Math.round(Math.cos(t)), sn=Math.round(Math.sin(t));
+    var pts=b.map(function(x){ var X=(x[1]+0.5-bw/2)*f, Y=x[0]+0.5-bh/2; return [Math.round(X*sn+Y*cs-0.5+100), Math.round(X*cs-Y*sn-0.5+100)]; });
+    if (JSON.stringify(norm(pts))===localKey) out.push({deg:dg, flip:f});
+  }); });
+  return out;
+}
+function drawPieces(sol, animate){
+  var smooth = animate && S.move==='1';
+  sol.forEach(function(pl,p){
+    var cells=pl.cells.map(function(i){return RC[i];}), mr=1e9, mc=1e9, xr=0, xc=0;
+    cells.forEach(function(x){ if(x[0]<mr)mr=x[0]; if(x[1]<mc)mc=x[1]; if(x[0]>xr)xr=x[0]; if(x[1]>xc)xc=x[1]; });
+    var local=norm(cells), key=JSON.stringify(local);
+    var cx=(mc+(xc-mc+1)/2)*CS, cy=(mr+(xr-mr+1)/2)*CS;
+    var st=STATE[p], cand=orientsFor(p,key), best=cand[0], bestCost=1e9, bestDeg=best.deg;
+    cand.forEach(function(o){
+      var d=o.deg; if (st){ while(d-st.deg>180) d-=360; while(st.deg-d>180) d+=360; }
+      var cost=st ? Math.abs(d-st.deg)+(o.flip!==st.flip?120:0) : 0;
+      if (cost<bestCost){ bestCost=cost; best=o; bestDeg=d; }
+    });
+    var el=pieceEls[p];
+    if (!st || st.cs!==CS){ el.innerHTML=baseHTML(p); }
+    el.style.transition = (smooth && st && st.cs===CS) ? 'transform .65s cubic-bezier(.45,.05,.25,1)' : 'none';
+    el.style.transform='translate('+cx+'px,'+cy+'px) rotate('+bestDeg+'deg) scaleX('+best.flip+')';
+    STATE[p]={deg:bestDeg, flip:best.flip, cs:CS};
+  });
+}
+function markHoles(holes){ cellEls.forEach(function(el,i){ el.classList.toggle('hole', holes.indexOf(i)>=0); }); }
+
+// ===== 옆 시계 =====
+function buildAnalog(){
+  var o=['<circle cx="150" cy="150" r="140" fill="var(--face)" stroke="var(--rim)" stroke-width="12"/>'];
+  for (var i=0;i<60;i++){ var a=i*6*Math.PI/180, r1=i%5?128:117;
+    o.push('<line x1="'+(150+r1*Math.sin(a)).toFixed(1)+'" y1="'+(150-r1*Math.cos(a)).toFixed(1)+'" x2="'+(150+132*Math.sin(a)).toFixed(1)+'" y2="'+(150-132*Math.cos(a)).toFixed(1)+'" stroke="#8a857a" stroke-width="'+(i%5?1.5:4)+'" stroke-linecap="round"/>'); }
+  for (var n=1;n<=12;n++){ var b=n*30*Math.PI/180;
+    o.push('<text x="'+(150+99*Math.sin(b)).toFixed(1)+'" y="'+(150-99*Math.cos(b)+8).toFixed(1)+'" text-anchor="middle" font-size="24" font-weight="800" fill="var(--ink)" font-family="inherit">'+n+'</text>'); }
+  o.push('<line id="hH" x1="150" y1="150" x2="150" y2="88" stroke="var(--h)" stroke-width="9" stroke-linecap="round"/>');
+  o.push('<line id="hM" x1="150" y1="150" x2="150" y2="58" stroke="var(--m)" stroke-width="6" stroke-linecap="round"/>');
+  o.push('<line id="hS" x1="150" y1="165" x2="150" y2="46" stroke="var(--s)" stroke-width="2.5" stroke-linecap="round"/>');
+  o.push('<circle cx="150" cy="150" r="8" fill="var(--ink)"/>');
+  document.getElementById('ana').innerHTML=o.join('');
+}
+function drawSide(t){
+  var hA=(t.h12%12)*30+t.m*0.5+t.s*(0.5/60), mA=t.m*6+t.s*0.1, sA=t.s*6;
+  document.getElementById('hH').setAttribute('transform','rotate('+hA+' 150 150)');
+  document.getElementById('hM').setAttribute('transform','rotate('+mA+' 150 150)');
+  document.getElementById('hS').setAttribute('transform','rotate('+sA+' 150 150)');
+  var mm=String(t.m).padStart(2,'0'), ss=String(t.s).padStart(2,'0');
+  document.getElementById('digi').innerHTML=(t.pm?'오후 ':'오전 ')+t.h12+':'+mm+'<span class="sec">:'+ss+'</span>';
+  var mt=Math.floor(t.m/10)*10, st=Math.floor(t.s/10)*10;
+  document.getElementById('read').innerHTML='<b class="ap">'+(t.pm?'오후':'오전')+'</b> · <b class="h">'+t.h12+'시</b> · <b class="m">'+(mt||'00')+'분+'+(t.m%10)+'분</b> · <b class="s">'+(st||'00')+'초+'+(t.s%10)+'초</b>';
+  var d=t.d; document.getElementById('date').textContent=(d.getMonth()+1)+'월 '+d.getDate()+'일 '+WEEK[d.getDay()]+'요일';
+}
+
+// ===== 화면 크기 맞추기 =====
+function layout(){
+  var main=document.getElementById('main'), W=main.clientWidth, H=main.clientHeight;
+  var sideOn=!document.getElementById('side').classList.contains('hidden');
+  var wide = W/H > 1.15 || !sideOn;
+  main.classList.toggle('col', !wide);
+  var sideW = sideOn ? (wide ? Math.min(380, W*0.32) : 0) : 0, sideH = (sideOn && !wide) ? Math.min(260, H*0.36) : 0;
+  CS=Math.floor(Math.min((W - sideW - (sideOn&&wide?48:0) - 24)/COLS, (H - sideH - 24 - (sideOn&&!wide?18:0))/ROWS));
+  CS=Math.max(20, Math.min(CS, 120));
+  var anaSize = wide ? Math.min(sideW, H*0.62) : Math.min(sideH*0.7, W*0.5);
+  var ana=document.getElementById('ana'); ana.style.width=anaSize+'px'; ana.style.height=anaSize+'px';
+  var digiSize = wide ? Math.max(22, Math.min(56, sideW*0.15)) : Math.max(18, Math.min(34, W*0.06));
+  document.getElementById('digi').style.fontSize=digiSize+'px';
+  document.getElementById('read').style.fontSize=Math.max(13, digiSize*0.36)+'px';
+  document.getElementById('side').style.flexDirection = wide ? 'column' : 'row';
+  placeCells(); if (cur) drawPieces(cur.sol, false);
+}
+
+// ===== 1초마다 =====
+var cur=null, nextPre=null;
+function solveFor(date, base){
+  var t=timeParts(date), holes=holesOf(t);
+  var sol=nextSolution(base?base.sol:null, base?base.holes:[], holes);
+  return {t:t, holes:holes, sol:sol, key:date.getHours()+':'+date.getMinutes()+':'+date.getSeconds()};
+}
+function tick(){
+  var now=new Date(), key=now.getHours()+':'+now.getMinutes()+':'+now.getSeconds();
+  var st = (nextPre && nextPre.key===key) ? nextPre : solveFor(now, cur);
+  var animate=!!cur; cur=st;
+  drawPieces(st.sol, animate); markHoles(st.holes); drawSide(st.t);
+  // 다음 초를 미리 계산해 두기
+  setTimeout(function(){ nextPre=solveFor(new Date(now.getTime()+1000), cur); }, 30);
+  setTimeout(tick, 1000-(Date.now()%1000)+5);
+}
+buildBoard(); buildAnalog(); applyS();
+var rz=null; window.addEventListener('resize', function(){ clearTimeout(rz); rz=setTimeout(layout,80); });
+tick();
+window.__clock={solveFor:solveFor, holesOf:holesOf, timeParts:timeParts, cur:function(){return cur;}, N:N, TOK:TOK};
+}
+</script>
+</body>
+</html>
