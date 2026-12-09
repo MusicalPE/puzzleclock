@@ -25,7 +25,9 @@
   header{display:flex;align-items:center;justify-content:space-between;gap:12px;flex:none}
   h1{font-size:22px;margin:0;letter-spacing:-.5px;white-space:nowrap}
   header button{white-space:nowrap}
-  @media (max-width:520px){ .app{padding:12px} .date{display:none} h1{font-size:19px} header button{padding:6px 10px;font-size:14px} }
+  @media (max-width:640px){ .date{display:none} }
+  @media (max-width:520px){ .app{padding:12px} h1{font-size:18px} .hd-r{gap:5px} header button{padding:5px 8px;font-size:13px} #bFull{display:none} }
+  #bSound.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}
   .hd-r{display:flex;align-items:center;gap:10px}
   .date{color:var(--sub);font-size:15px;white-space:nowrap}
   main{flex:1;min-height:0;display:flex;align-items:center;justify-content:center;gap:clamp(20px,4vw,64px)}
@@ -36,7 +38,7 @@
 <div class="app">
   <header>
     <h1>퍼즐 시계</h1>
-    <div class="hd-r"><span class="date" id="date"></span><button id="bFull">전체 화면</button><button id="bSet">설정</button></div>
+    <div class="hd-r"><span class="date" id="date"></span><button id="bSound">소리 끔</button><button id="bPlay">직접 풀기</button><button id="bFull">전체 화면</button><button id="bSet">설정</button></div>
   </header>
   <main id="main">
 
@@ -68,6 +70,43 @@
   .read .ap{color:var(--ap)}.read .h{color:var(--h)}.read .m{color:var(--m)}.read .s{color:var(--s)}
   .hidden{display:none!important}
 </style>
+<style>
+  .play{display:flex;flex-direction:column;gap:10px;flex:none;width:400px;max-width:100%}
+  .play .row{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+  .play select{padding:6px 8px}
+  .goal{color:var(--sub);font-size:15px}.goal b{color:var(--ink)}
+  .pmsg{min-height:22px;font-size:14px;color:var(--sub)}
+  .pmsg.ok{color:#3d7a4a;font-weight:800;font-size:16px}.pmsg.warn{color:var(--ap)}
+  :root.dark .pmsg.ok{color:#8fd39a}
+  .ptimer{font-variant-numeric:tabular-nums;color:var(--sub);margin-left:auto}
+  .tray{display:flex;flex-wrap:wrap;gap:6px;align-content:flex-start;background:var(--blank);border-radius:12px;padding:8px;min-height:70px}
+  .slot{position:relative;border-radius:8px;padding:5px;touch-action:none;cursor:grab}
+  .slot.sel{background:var(--panel);box-shadow:0 0 0 2px var(--ink)}
+  .upc{position:absolute;touch-action:none;cursor:grab;filter:drop-shadow(0 2px 2px rgba(0,0,0,.32))}
+  .upc.lock{cursor:default;filter:saturate(.55) drop-shadow(0 1px 1px rgba(0,0,0,.25))}
+  .upc.sel{filter:drop-shadow(0 0 1px #fff) drop-shadow(0 0 1px #fff) drop-shadow(0 0 1.5px #2b2a27) drop-shadow(0 3px 3px rgba(0,0,0,.4))}
+  .gh{position:fixed;pointer-events:none;z-index:50;opacity:.92;filter:drop-shadow(0 8px 10px rgba(0,0,0,.3))}
+  @media (hover:hover){ .slot:hover{background:rgba(255,255,255,.4)} .upc:not(.lock):hover{filter:drop-shadow(0 5px 5px rgba(0,0,0,.35)) brightness(1.06)} }
+  main.playing{overflow:auto}
+  main.playing.col{justify-content:flex-start}
+</style>
+<div class="play hidden" id="play">
+  <div class="row"><b style="font-size:17px">직접 풀어 보기</b><span class="ptimer" id="pTimer">00:00</span></div>
+  <div class="row">
+    <select id="tAP"><option value="0">오전</option><option value="1">오후</option></select>
+    <select id="tH"></select><select id="tM"></select><select id="tS"></select>
+    <button id="bNow">지금 시각</button>
+  </div>
+  <div class="row"><span style="font-size:14px;color:var(--sub)">미리 놓인 조각</span>
+    <div class="seg" id="lvSeg"><button data-v="8">쉬움 8개</button><button data-v="5">보통 5개</button><button data-v="0">어려움 0개</button></div></div>
+  <div class="goal" id="pGoal"></div>
+  <div class="pmsg" id="pMsg"></div>
+  <div class="row">
+    <button id="pRot">돌리기</button><button id="pFlip">뒤집기</button><button id="pBack">빼기</button>
+    <button id="pHint">힌트</button><button id="pReset">처음부터</button><button id="pSolve">정답 보기</button>
+  </div>
+  <div class="tray" id="tray"></div>
+</div>
 <div class="side" id="side">
   <svg id="ana" viewBox="0 0 300 300"></svg>
   <div class="digital" id="digi"></div>
@@ -79,7 +118,7 @@
 <!-- 설정 -->
 <style>
   .sheet{position:fixed;inset:0;background:rgba(0,0,0,.35);display:flex;align-items:flex-start;justify-content:flex-end;padding:64px 24px;z-index:20}
-  .panel{background:var(--panel);color:var(--ink);border-radius:14px;padding:6px 16px;width:min(360px,100%);box-shadow:0 12px 30px rgba(0,0,0,.25)}
+  .panel{background:var(--panel);color:var(--ink);border-radius:14px;padding:6px 16px;width:min(420px,100%);box-shadow:0 12px 30px rgba(0,0,0,.25)}
   .opt{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:12px 0;border-bottom:1px solid var(--line)}
   .opt:last-child{border-bottom:0}
   .seg{display:flex;border:1px solid var(--line);border-radius:9px;overflow:hidden;flex:none}
@@ -92,6 +131,7 @@
     <div class="opt"><span>옆 시계</span><div class="seg" data-k="side"><button data-v="both">둘 다</button><button data-v="ana">바늘</button><button data-v="digi">숫자</button><button data-v="none">숨기기</button></div></div>
     <div class="opt"><span>빈칸 읽기 도움</span><div class="seg" data-k="read"><button data-v="1">보이기</button><button data-v="0">숨기기</button></div></div>
     <div class="opt"><span>화면</span><div class="seg" data-k="theme"><button data-v="auto">기기 따라</button><button data-v="light">밝게</button><button data-v="dark">어둡게</button></div></div>
+    <div class="opt" style="flex-wrap:wrap"><span>초 소리</span><div class="seg" data-k="sound"><button data-v="0">끄기</button><button data-v="tick">째깍</button><button data-v="wood">똑딱</button><button data-v="beep">톡</button><button data-v="drop">물방울</button></div></div>
     <div class="opt"><span>조각 움직임</span><div class="seg" data-k="move"><button data-v="1">부드럽게</button><button data-v="0">바로</button></div></div>
     <div class="foot">만든 사람 음악적체육인</div>
   </div>
@@ -199,7 +239,7 @@ function holesOf(t){
 }
 
 // ===== 설정 =====
-var S={side:'both', read:'1', theme:'auto', move:'1'};
+var S={side:'both', read:'1', theme:'auto', move:'1', sound:'0', lastSound:'tick'};
 try{ Object.assign(S, JSON.parse(localStorage.getItem('puzzleClock')||'{}')); }catch(e){}
 function saveS(){ try{ localStorage.setItem('puzzleClock', JSON.stringify(S)); }catch(e){} }
 var mq=window.matchMedia('(prefers-color-scheme: dark)');
@@ -210,7 +250,8 @@ function applyS(){
   document.getElementById('ana').classList.toggle('hidden', !(S.side==='both'||S.side==='ana'));
   document.getElementById('digi').classList.toggle('hidden', !(S.side==='both'||S.side==='digi'));
   document.getElementById('read').classList.toggle('hidden', S.read!=='1' || S.side==='none');
-  document.getElementById('side').classList.toggle('hidden', S.side==='none' && S.read!=='1');
+  document.getElementById('side').classList.toggle('hidden', (S.side==='none' && S.read!=='1') || (typeof MODE!=='undefined' && MODE==='play'));
+  if (typeof soundUI==='function') soundUI();
   document.querySelectorAll('.seg').forEach(function(sg){ sg.querySelectorAll('button').forEach(function(b){ b.classList.toggle('on', S[sg.dataset.k]===b.dataset.v); }); });
   layout();
 }
@@ -320,9 +361,177 @@ function drawSide(t){
   var d=t.d; document.getElementById('date').textContent=(d.getMonth()+1)+'월 '+d.getDate()+'일 '+WEEK[d.getDay()]+'요일';
 }
 
+
+// ===== 초 소리 =====
+var AC=null;
+function ac(){
+  try{ if(!AC) AC=new (window.AudioContext||window.webkitAudioContext)(); if(AC.state==='suspended') AC.resume(); }catch(e){ AC=null; }
+  return AC;
+}
+document.addEventListener('pointerdown', function(){ if (S.sound!=='0') ac(); }, {once:true});
+function tone(a, t, type, f1, f2, dur, vol){
+  var o=a.createOscillator(), g=a.createGain(); o.type=type; o.frequency.setValueAtTime(f1,t);
+  if (f2) o.frequency.exponentialRampToValueAtTime(f2, t+dur);
+  g.gain.setValueAtTime(0.0001,t); g.gain.exponentialRampToValueAtTime(vol,t+0.004); g.gain.exponentialRampToValueAtTime(0.0001,t+dur);
+  o.connect(g); g.connect(a.destination); o.start(t); o.stop(t+dur+0.02);
+}
+function click(a, t, freq, dur, vol){
+  var n=Math.floor(a.sampleRate*dur), buf=a.createBuffer(1,n,a.sampleRate), d=buf.getChannelData(0);
+  for (var i=0;i<n;i++) d[i]=(Math.random()*2-1)*Math.pow(1-i/n,4);
+  var src=a.createBufferSource(), f=a.createBiquadFilter(), g=a.createGain();
+  src.buffer=buf; f.type='bandpass'; f.frequency.value=freq; f.Q.value=6; g.gain.value=vol;
+  src.connect(f); f.connect(g); g.connect(a.destination); src.start(t);
+}
+function playSound(kind, sec){
+  var a=ac(); if (!a || a.state!=='running') return;
+  var t=a.currentTime+0.01, odd=sec%2===1, top=sec===0;
+  if (kind==='tick'){ click(a,t, odd?1900:2700, 0.035, top?1.4:0.9); }
+  else if (kind==='wood'){ tone(a,t,'sine', odd?720:940, 0, 0.09, top?0.5:0.32); tone(a,t,'triangle', odd?1440:1880, 0, 0.03, 0.08); }
+  else if (kind==='beep'){ tone(a,t,'triangle', top?1760:1320, 0, 0.06, 0.12); }
+  else if (kind==='drop'){ tone(a,t,'sine', top?1600:1250, top?700:560, 0.11, 0.28); }
+}
+function soundUI(){ var b=document.getElementById('bSound'); var on=S.sound!=='0'; b.textContent=on?'소리 켬':'소리 끔'; b.classList.toggle('on',on); }
+document.getElementById('bSound').onclick=function(){
+  if (S.sound==='0'){ S.sound=S.lastSound||'tick'; ac(); } else { S.lastSound=S.sound; S.sound='0'; }
+  saveS(); applyS();
+};
+document.querySelectorAll('.seg[data-k=sound] button').forEach(function(b){
+  b.addEventListener('click', function(){ if (b.dataset.v!=='0'){ S.lastSound=b.dataset.v; saveS(); ac(); setTimeout(function(){ playSound(b.dataset.v, 1); }, 60); } });
+});
+
+// ===== 직접 풀기 =====
+var MODE='clock', PZ=null, pSel=-1, LV='8';
+try{ LV=localStorage.getItem('puzzleClockLv')||'8'; }catch(e){}
+var tAP=document.getElementById('tAP'), tH=document.getElementById('tH'), tM=document.getElementById('tM'), tS=document.getElementById('tS');
+for (var i1=1;i1<=12;i1++) tH.add(new Option(i1+'시', i1));
+for (var i2=0;i2<60;i2++){ tM.add(new Option(i2+'분', i2)); tS.add(new Option(i2+'초', i2)); }
+function pieceEl(cells, size, color){
+  var el=document.createElement('div'), has={}, h=0, w=0, g=Math.max(1,Math.round(size*0.03)), rad=size*0.14, hl=Math.max(1,Math.round(size*0.045)), dk=Math.max(2,Math.round(size*0.065));
+  cells.forEach(function(x){ has[x[0]+','+x[1]]=1; if(x[0]+1>h)h=x[0]+1; if(x[1]+1>w)w=x[1]+1; });
+  cells.forEach(function(x){
+    var T=has[(x[0]-1)+','+x[1]], B=has[(x[0]+1)+','+x[1]], L=has[x[0]+','+(x[1]-1)], R=has[x[0]+','+(x[1]+1)], q=document.createElement('div');
+    q.className='sq'; q.style.left=(x[1]*size+(L?0:g))+'px'; q.style.top=(x[0]*size+(T?0:g))+'px';
+    q.style.width=(size-(L?0:g)-(R?0:g))+'px'; q.style.height=(size-(T?0:g)-(B?0:g))+'px'; q.style.background=color;
+    q.style.borderRadius=((!T&&!L)?rad:0)+'px '+((!T&&!R)?rad:0)+'px '+((!B&&!R)?rad:0)+'px '+((!B&&!L)?rad:0)+'px';
+    var sh=[]; if(!T) sh.push('inset 0 '+hl+'px 0 rgba(255,255,255,.28)'); if(!B) sh.push('inset 0 -'+dk+'px 0 rgba(0,0,0,.2)');
+    if(!L) sh.push('inset '+hl+'px 0 0 rgba(255,255,255,.12)'); if(!R) sh.push('inset -'+hl+'px 0 0 rgba(0,0,0,.08)');
+    q.style.boxShadow=sh.join(','); el.appendChild(q); });
+  el.style.width=(w*size)+'px'; el.style.height=(h*size)+'px'; return el;
+}
+function rot(c){ return norm(c.map(function(x){return [x[1],-x[0]];})); }
+function flp(c){ return norm(c.map(function(x){return [x[0],-x[1]];})); }
+function pSay(t,k){ var m=document.getElementById('pMsg'); m.textContent=t; m.className='pmsg'+(k?' '+k:''); }
+var pTimer={start:0,el:0,run:false,done:false,id:null};
+function pfmt(ms){ var s=Math.floor(ms/1000); return String(Math.floor(s/60)).padStart(2,'0')+':'+String(s%60).padStart(2,'0'); }
+function pStart(){ if(pTimer.run||pTimer.done) return; pTimer.run=true; pTimer.start=Date.now()-pTimer.el;
+  pTimer.id=setInterval(function(){ pTimer.el=Date.now()-pTimer.start; document.getElementById('pTimer').textContent=pfmt(pTimer.el); },250); }
+function pStop(){ if(pTimer.run) pTimer.el=Date.now()-pTimer.start; pTimer.run=false; clearInterval(pTimer.id); document.getElementById('pTimer').textContent=pfmt(pTimer.el); }
+function pTargetTime(){ var h=+tH.value%12+(tAP.value==='1'?12:0); var d=new Date(); d.setHours(h,+tM.value,+tS.value,0); return d; }
+function pSetTime(d){ var t=timeParts(d); tAP.value=t.pm?'1':'0'; tH.value=t.h12; tM.value=t.m; tS.value=t.s; }
+function pCellsAt(st){ return st.cells.map(function(x){ return IDX[st.at[0]+x[0]][st.at[1]+x[1]]; }); }
+function pOcc(except){ var o=new Int8Array(N).fill(-1); PZ.pieces.forEach(function(st,i){ if(i===except||!st.at) return; pCellsAt(st).forEach(function(c){ o[c]=i; }); }); return o; }
+function pCan(i,cells,r,c){ var o=pOcc(i);
+  for (var k=0;k<cells.length;k++){ var rr=r+cells[k][0], cc=c+cells[k][1]; if(rr<0||rr>=ROWS||cc<0||cc>=COLS) return false; var id=IDX[rr][cc]; if(id<0||o[id]>=0) return false; }
+  return true; }
+function plToState(pl){ var cs=pl.cells.map(function(i){return RC[i];}), mr=1e9, mc=1e9; cs.forEach(function(x){ if(x[0]<mr)mr=x[0]; if(x[1]<mc)mc=x[1]; });
+  return {cells:norm(cs), at:[mr,mc]}; }
+function pNew(){
+  var t=timeParts(pTargetTime()), holes=holesOf(t);
+  var full=solve(holes, PIECES.map(function(){return null;}), 5e6);
+  PZ={t:t, holes:holes, pieces:PIECES.map(function(nm){ return {cells:norm(SHAPES[nm]), at:null, lock:false}; })};
+  // 미리 놓을 조각을 무작위로 고르기
+  var idx=PIECES.map(function(_,i){return i;}).sort(function(){return Math.random()-.5;}).slice(0,+LV);
+  idx.forEach(function(p){ var st=plToState(full[p]); PZ.pieces[p].cells=st.cells; PZ.pieces[p].at=st.at; PZ.pieces[p].lock=true; });
+  pSel=-1; pTimer.done=false; pStop(); pTimer.el=0; document.getElementById('pTimer').textContent='00:00';
+  document.getElementById('pGoal').innerHTML='목표: <b>'+(t.pm?'오후':'오전')+' '+t.h12+'시 '+t.m+'분 '+t.s+'초</b> 칸만 남기기';
+  document.querySelectorAll('#lvSeg button').forEach(function(b){ b.classList.toggle('on', b.dataset.v===LV); });
+  markHoles(holes); pRender(); pSay('조각을 끌어다 판에 놓으세요. 조각을 누르면 고르고, 한 번 더 누르면 돌아가요.');
+}
+function pRender(){
+  board.querySelectorAll('.upc').forEach(function(e){ e.remove(); });
+  var tray=document.getElementById('tray'); tray.innerHTML='';
+  var TCS=Math.max(17, Math.floor(CS*0.36));
+  PZ.pieces.forEach(function(st,i){
+    if (st.at){ var el=pieceEl(st.cells, CS, COLORS[i]); el.className='upc'+(st.lock?' lock':'')+(i===pSel?' sel':'');
+      el.style.left=(st.at[1]*CS)+'px'; el.style.top=(st.at[0]*CS)+'px'; if(!st.lock) pDrag(el,i,CS); board.appendChild(el); }
+    else { var slot=document.createElement('div'); slot.className='slot'+(i===pSel?' sel':''); var pe=pieceEl(st.cells, TCS, COLORS[i]); pe.style.position='relative';
+      slot.appendChild(pe); pDrag(slot,i,TCS); tray.appendChild(slot); }
+  });
+  if (PZ.pieces.every(function(s){return s.at;})) tray.innerHTML='<div style="color:var(--sub);font-size:13px;align-self:center">조각을 모두 놓았어요</div>';
+}
+function pDrag(el,i,unit){
+  el.addEventListener('pointerdown', function(ev){
+    ev.preventDefault(); var rect=el.getBoundingClientRect(), pad=el.classList.contains('slot')?5:0;
+    var fx=(ev.clientX-rect.left-pad)/unit, fy=(ev.clientY-rect.top-pad)/unit, sx=ev.clientX, sy=ev.clientY, t0=Date.now(), moved=false, gh=null, cells=PZ.pieces[i].cells;
+    function mv(e){ if(!moved&&Math.abs(e.clientX-sx)+Math.abs(e.clientY-sy)<7) return;
+      if(!moved){ moved=true; pStart(); gh=pieceEl(cells,CS,COLORS[i]); gh.className='gh'; document.body.appendChild(gh); el.style.visibility='hidden'; }
+      gh.style.left=(e.clientX-fx*CS)+'px'; gh.style.top=(e.clientY-fy*CS)+'px'; }
+    function up(e){ window.removeEventListener('pointermove',mv); window.removeEventListener('pointerup',up); window.removeEventListener('pointercancel',up);
+      if(!moved){ if(Date.now()-t0<500){ if(pSel===i) pTrans(rot); else { pSel=i; pRender(); } } return; }
+      gh.remove(); var br=board.getBoundingClientRect();
+      var c=Math.round((e.clientX-fx*CS-br.left)/CS)+0, r=Math.round((e.clientY-fy*CS-br.top)/CS)+0; pSel=i;
+      if (pCan(i,cells,r,c)) PZ.pieces[i].at=[r,c];
+      else { var inside=e.clientX>br.left-CS&&e.clientX<br.right+CS&&e.clientY>br.top-CS&&e.clientY<br.bottom+CS; PZ.pieces[i].at=null; if(inside) pSay('그 자리에는 놓을 수 없어요.','warn'); }
+      pRender(); pCheck(); }
+    window.addEventListener('pointermove',mv); window.addEventListener('pointerup',up); window.addEventListener('pointercancel',up);
+  });
+}
+function pTrans(fn){
+  if (pSel<0 || PZ.pieces[pSel].lock){ pSay('먼저 움직일 조각을 하나 눌러 고르세요.'); return; }
+  var st=PZ.pieces[pSel], nc=fn(st.cells);
+  if (st.at && !pCan(pSel,nc,st.at[0],st.at[1])){ st.at=null; pSay('바꾼 모양이 그 자리에 맞지 않아 아래로 옮겼어요.','warn'); }
+  st.cells=nc; pStart(); pRender(); pCheck();
+}
+function pFixed(){ var bad=false, f=PZ.pieces.map(function(st,p){ if(!st.at) return null; var cs=pCellsAt(st);
+  if (cs.some(function(c){return PZ.holes.indexOf(c)>=0;})) bad=true; return {p:p, cells:cs}; }); return bad?null:f; }
+function pCheck(){
+  if (!PZ.pieces.every(function(s){return s.at;})) return;
+  var o=pOcc(-1), open=[]; for (var k=0;k<N;k++) if(o[k]<0) open.push(k);
+  if (open.slice().sort().join()===PZ.holes.slice().sort().join()){
+    var first=!pTimer.done; if(first){ pTimer.done=true; pStop(); }
+    pSay('완성! '+(PZ.t.pm?'오후':'오전')+' '+PZ.t.h12+'시 '+PZ.t.m+'분 '+PZ.t.s+'초 · '+pfmt(pTimer.el),'ok');
+  } else pSay('조각은 다 놓았지만 남은 칸이 목표와 달라요. 다시 맞춰 보세요.','warn');
+}
+document.getElementById('pRot').onclick=function(){ pTrans(rot); };
+document.getElementById('pFlip').onclick=function(){ pTrans(flp); };
+document.getElementById('pBack').onclick=function(){ if(pSel<0||!PZ.pieces[pSel].at||PZ.pieces[pSel].lock){ pSay('판 위의 조각을 먼저 고르세요.'); return; } PZ.pieces[pSel].at=null; pRender(); };
+document.getElementById('pReset').onclick=function(){ PZ.pieces.forEach(function(st,i){ if(!st.lock){ st.at=null; st.cells=norm(SHAPES[PIECES[i]]); } }); pSel=-1; pTimer.done=false; pStop(); pTimer.el=0; document.getElementById('pTimer').textContent='00:00'; pRender(); pSay('처음부터 다시 해 보세요.'); };
+document.getElementById('pHint').onclick=function(){
+  pStart(); var f=pFixed(); if(!f){ pSay('노란 칸을 덮은 조각이 있어요. 그 조각을 빼 보세요.','warn'); return; }
+  var sol=solve(PZ.holes, f, 3e6); if(!sol){ pSay('지금 놓은 조각으로는 풀 수 없어요. 조각 몇 개를 빼 보세요.','warn'); return; }
+  var free=PZ.pieces.map(function(st,i){return st.at?-1:i;}).filter(function(i){return i>=0;}); if(!free.length){ pCheck(); return; }
+  var p=free[Math.floor(Math.random()*free.length)], st=plToState(sol[p]); PZ.pieces[p].cells=st.cells; PZ.pieces[p].at=st.at; pSel=p; pRender(); pSay('이 조각은 여기에 들어가요.'); pCheck();
+};
+document.getElementById('pSolve').onclick=function(){
+  var f=PZ.pieces.map(function(st,p){ return st.lock ? {p:p, cells:pCellsAt(st)} : null; });
+  var sol=solve(PZ.holes, f, 5e6); if(!sol){ pSay('정답을 찾지 못했어요.','warn'); return; }
+  sol.forEach(function(pl,p){ var st=plToState(pl); PZ.pieces[p].cells=st.cells; PZ.pieces[p].at=st.at; });
+  pSel=-1; pTimer.done=true; pStop(); pRender(); pSay('정답 중 하나예요.');
+};
+[tAP,tH,tM,tS].forEach(function(x){ x.onchange=pNew; });
+document.getElementById('bNow').onclick=function(){ pSetTime(new Date()); pNew(); };
+document.querySelectorAll('#lvSeg button').forEach(function(b){ b.onclick=function(){ LV=b.dataset.v; try{ localStorage.setItem('puzzleClockLv',LV); }catch(e){} pNew(); }; });
+function setMode(m){
+  MODE=m; var playing=m==='play';
+  document.getElementById('bPlay').textContent=playing?'시계로 돌아가기':'직접 풀기';
+  document.getElementById('play').classList.toggle('hidden',!playing);
+  document.getElementById('main').classList.toggle('playing',playing);
+  board.querySelectorAll('.pc').forEach(function(e){ e.style.display=playing?'none':''; });
+  if (playing){ document.getElementById('side').classList.add('hidden'); layout(); pSetTime(new Date()); pNew(); }
+  else { board.querySelectorAll('.upc').forEach(function(e){ e.remove(); }); pStop(); applyS(); if(cur){ markHoles(cur.holes); } }
+}
+document.getElementById('bPlay').onclick=function(){ setMode(MODE==='play'?'clock':'play'); };
+
 // ===== 화면 크기 맞추기 =====
 function layout(){
   var main=document.getElementById('main'), W=main.clientWidth, H=main.clientHeight;
+  if (typeof MODE!=='undefined' && MODE==='play'){
+    var pw=W/H>1.15 && W>=760;
+    main.classList.toggle('col', !pw);
+    var panel=document.getElementById('play'); panel.style.width = pw ? Math.min(420, W*0.36)+'px' : Math.min(W-8, 560)+'px';
+    CS = pw ? Math.floor(Math.min((W-Math.min(420,W*0.36)-Math.min(64,Math.max(20,W*0.04))-40)/COLS, (H-32)/ROWS)) : Math.floor(Math.min((W-28)/COLS, (H*0.55)/ROWS));
+    CS=Math.max(20, Math.min(CS,110)); placeCells(); if (PZ) pRender(); return;
+  }
   var sideOn=!document.getElementById('side').classList.contains('hidden');
   var wide = W/H > 1.15 || !sideOn;
   main.classList.toggle('col', !wide);
@@ -349,7 +558,8 @@ function tick(){
   var now=new Date(), key=now.getHours()+':'+now.getMinutes()+':'+now.getSeconds();
   var st = (nextPre && nextPre.key===key) ? nextPre : solveFor(now, cur);
   var animate=!!cur; cur=st;
-  drawPieces(st.sol, animate); markHoles(st.holes); drawSide(st.t);
+  if (MODE==='clock'){ drawPieces(st.sol, animate); markHoles(st.holes); if (S.sound!=='0' && animate) playSound(S.sound, st.t.s); }
+  drawSide(st.t);
   // 다음 초를 미리 계산해 두기
   setTimeout(function(){ nextPre=solveFor(new Date(now.getTime()+1000), cur); }, 30);
   setTimeout(tick, 1000-(Date.now()%1000)+5);
@@ -357,7 +567,7 @@ function tick(){
 buildBoard(); buildAnalog(); applyS();
 var rz=null; window.addEventListener('resize', function(){ clearTimeout(rz); rz=setTimeout(layout,80); });
 tick();
-window.__clock={solveFor:solveFor, holesOf:holesOf, timeParts:timeParts, cur:function(){return cur;}, N:N, TOK:TOK};
+window.__clock={pz:function(){return PZ;}, pCan:pCan, CS:function(){return CS;}, solveFor:solveFor, holesOf:holesOf, timeParts:timeParts, cur:function(){return cur;}, N:N, TOK:TOK};
 }
 </script>
 </body>
