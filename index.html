@@ -28,6 +28,7 @@
   @media (max-width:640px){ .date{display:none} }
   @media (max-width:520px){ .app{padding:12px} h1{font-size:18px} .hd-r{gap:5px} header button{padding:5px 8px;font-size:13px} #bFull{display:none} }
   #bSound.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+  #bSound.need{border-color:var(--hole);box-shadow:0 0 0 2px var(--hole)}
   .hd-r{display:flex;align-items:center;gap:10px}
   .date{color:var(--sub);font-size:15px;white-space:nowrap}
   main{flex:1;min-height:0;display:flex;align-items:center;justify-content:center;gap:clamp(20px,4vw,64px)}
@@ -132,6 +133,7 @@
     <div class="opt"><span>빈칸 읽기 도움</span><div class="seg" data-k="read"><button data-v="1">보이기</button><button data-v="0">숨기기</button></div></div>
     <div class="opt"><span>화면</span><div class="seg" data-k="theme"><button data-v="auto">기기 따라</button><button data-v="light">밝게</button><button data-v="dark">어둡게</button></div></div>
     <div class="opt" style="flex-wrap:wrap"><span>초 소리</span><div class="seg" data-k="sound"><button data-v="0">끄기</button><button data-v="tick">째깍</button><button data-v="wood">똑딱</button><button data-v="beep">톡</button><button data-v="drop">물방울</button></div></div>
+    <div class="opt"><span>소리 크기</span><div class="seg" data-k="vol"><button data-v="1">작게</button><button data-v="2">보통</button><button data-v="3">크게</button></div></div>
     <div class="opt"><span>조각 움직임</span><div class="seg" data-k="move"><button data-v="1">부드럽게</button><button data-v="0">바로</button></div></div>
     <div class="foot">만든 사람 음악적체육인</div>
   </div>
@@ -239,7 +241,7 @@ function holesOf(t){
 }
 
 // ===== 설정 =====
-var S={side:'both', read:'1', theme:'auto', move:'1', sound:'0', lastSound:'tick'};
+var S={side:'both', read:'1', theme:'auto', move:'1', sound:'0', lastSound:'tick', vol:'2'};
 try{ Object.assign(S, JSON.parse(localStorage.getItem('puzzleClock')||'{}')); }catch(e){}
 function saveS(){ try{ localStorage.setItem('puzzleClock', JSON.stringify(S)); }catch(e){} }
 var mq=window.matchMedia('(prefers-color-scheme: dark)');
@@ -363,38 +365,54 @@ function drawSide(t){
 
 
 // ===== 초 소리 =====
-var AC=null;
+var AC=null, MASTER=null, VOLS={'1':0.55,'2':1,'3':1.7};
 function ac(){
-  try{ if(!AC) AC=new (window.AudioContext||window.webkitAudioContext)(); if(AC.state==='suspended') AC.resume(); }catch(e){ AC=null; }
+  try{
+    if (!AC){
+      AC=new (window.AudioContext||window.webkitAudioContext)();
+      var comp=AC.createDynamicsCompressor(); comp.threshold.value=-3; comp.knee.value=0; comp.ratio.value=20; comp.attack.value=0.001; comp.release.value=0.05; comp.connect(AC.destination);
+      MASTER=AC.createGain(); MASTER.connect(comp);
+    }
+    // 아이폰 무음 스위치가 켜져 있어도 소리가 나도록
+    try{ if (navigator.audioSession) navigator.audioSession.type='playback'; }catch(e){}
+    if (AC.state!=='running') AC.resume();
+    if (!AC.__unlocked){ var b=AC.createBuffer(1,1,22050), sr=AC.createBufferSource(); sr.buffer=b; sr.connect(AC.destination); sr.start(0); AC.__unlocked=true; }
+    MASTER.gain.value=VOLS[S.vol]||1;
+  }catch(e){ AC=null; }
   return AC;
 }
-document.addEventListener('pointerdown', function(){ if (S.sound!=='0') ac(); }, {once:true});
+// 화면을 한 번이라도 누르면 소리를 깨움(브라우저는 누르기 전 소리를 막음)
+['pointerdown','touchend','click','keydown'].forEach(function(ev){
+  document.addEventListener(ev, function(){ if (S.sound!=='0'){ ac(); setTimeout(soundUI,50); } }, true);
+});
 function tone(a, t, type, f1, f2, dur, vol){
   var o=a.createOscillator(), g=a.createGain(); o.type=type; o.frequency.setValueAtTime(f1,t);
   if (f2) o.frequency.exponentialRampToValueAtTime(f2, t+dur);
   g.gain.setValueAtTime(0.0001,t); g.gain.exponentialRampToValueAtTime(vol,t+0.004); g.gain.exponentialRampToValueAtTime(0.0001,t+dur);
-  o.connect(g); g.connect(a.destination); o.start(t); o.stop(t+dur+0.02);
+  o.connect(g); g.connect(MASTER||a.destination); o.start(t); o.stop(t+dur+0.02);
 }
 function click(a, t, freq, dur, vol){
   var n=Math.floor(a.sampleRate*dur), buf=a.createBuffer(1,n,a.sampleRate), d=buf.getChannelData(0);
-  for (var i=0;i<n;i++) d[i]=(Math.random()*2-1)*Math.pow(1-i/n,4);
+  for (var i=0;i<n;i++) d[i]=(Math.random()*2-1)*Math.pow(1-i/n,3);
   var src=a.createBufferSource(), f=a.createBiquadFilter(), g=a.createGain();
-  src.buffer=buf; f.type='bandpass'; f.frequency.value=freq; f.Q.value=6; g.gain.value=vol;
-  src.connect(f); f.connect(g); g.connect(a.destination); src.start(t);
+  src.buffer=buf; f.type='bandpass'; f.frequency.value=freq; f.Q.value=2.5; g.gain.value=vol;
+  src.connect(f); f.connect(g); g.connect(MASTER||a.destination); src.start(t);
 }
 function playSound(kind, sec){
   var a=ac(); if (!a || a.state!=='running') return;
   var t=a.currentTime+0.01, odd=sec%2===1, top=sec===0;
-  if (kind==='tick'){ click(a,t, odd?1900:2700, 0.035, top?1.4:0.9); }
-  else if (kind==='wood'){ tone(a,t,'sine', odd?720:940, 0, 0.09, top?0.5:0.32); tone(a,t,'triangle', odd?1440:1880, 0, 0.03, 0.08); }
-  else if (kind==='beep'){ tone(a,t,'triangle', top?1760:1320, 0, 0.06, 0.12); }
-  else if (kind==='drop'){ tone(a,t,'sine', top?1600:1250, top?700:560, 0.11, 0.28); }
+  if (kind==='tick'){ click(a,t, odd?2000:2900, 0.05, top?3.8:3); tone(a,t,'sine', odd?1100:1500, 0, 0.03, top?0.5:0.35); }
+  else if (kind==='wood'){ tone(a,t,'sine', odd?720:940, 0, 0.12, top?0.95:0.75); tone(a,t,'triangle', odd?1440:1880, 0, 0.04, 0.25); }
+  else if (kind==='beep'){ tone(a,t,'triangle', top?1760:1320, 0, 0.09, top?0.95:0.8); }
+  else if (kind==='drop'){ tone(a,t,'sine', top?1600:1250, top?700:560, 0.14, top?0.95:0.85); }
 }
-function soundUI(){ var b=document.getElementById('bSound'); var on=S.sound!=='0'; b.textContent=on?'소리 켬':'소리 끔'; b.classList.toggle('on',on); }
+function soundUI(){ var b=document.getElementById('bSound'), on=S.sound!=='0', blocked=on && (!AC || AC.state!=='running');
+  b.textContent = !on ? '소리 끔' : (blocked ? '소리: 화면을 눌러 주세요' : '소리 켬'); b.classList.toggle('on',on && !blocked); b.classList.toggle('need',blocked); }
 document.getElementById('bSound').onclick=function(){
   if (S.sound==='0'){ S.sound=S.lastSound||'tick'; ac(); } else { S.lastSound=S.sound; S.sound='0'; }
   saveS(); applyS();
 };
+document.querySelectorAll('.seg[data-k=vol] button').forEach(function(b){ b.addEventListener('click', function(){ var k=S.sound!=='0'?S.sound:(S.lastSound||'tick'); ac(); setTimeout(function(){ playSound(k,1); },60); }); });
 document.querySelectorAll('.seg[data-k=sound] button').forEach(function(b){
   b.addEventListener('click', function(){ if (b.dataset.v!=='0'){ S.lastSound=b.dataset.v; saveS(); ac(); setTimeout(function(){ playSound(b.dataset.v, 1); }, 60); } });
 });
@@ -559,6 +577,7 @@ function tick(){
   var st = (nextPre && nextPre.key===key) ? nextPre : solveFor(now, cur);
   var animate=!!cur; cur=st;
   if (MODE==='clock'){ drawPieces(st.sol, animate); markHoles(st.holes); if (S.sound!=='0' && animate) playSound(S.sound, st.t.s); }
+  if (S.sound!=='0') soundUI();
   drawSide(st.t);
   // 다음 초를 미리 계산해 두기
   setTimeout(function(){ nextPre=solveFor(new Date(now.getTime()+1000), cur); }, 30);
