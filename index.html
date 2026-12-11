@@ -89,10 +89,24 @@
   .gh{position:fixed;pointer-events:none;z-index:50;opacity:.92;filter:drop-shadow(0 8px 10px rgba(0,0,0,.3))}
   @media (hover:hover){ .slot:hover{background:rgba(255,255,255,.4)} .upc:not(.lock):hover{filter:drop-shadow(0 5px 5px rgba(0,0,0,.35)) brightness(1.06)} }
   main.playing{overflow:auto}
+  #pOpts{display:flex;flex-direction:column;gap:10px}
+  #pOptBtn{display:none}
+  main.playing.col .play{gap:7px}
+  main.playing.col .tray{order:-2;min-height:0;padding:6px;gap:4px}
+  main.playing.col .pmsg{order:-1;font-size:13px;min-height:18px}
+  main.playing.col .play .row button{padding:6px 9px;font-size:13px}
+  main.playing.col #pOptBtn{display:inline-block}
+  main.playing.col #pOpts{display:none;order:5}
+  main.playing.col #pOpts.open{display:flex}
+  main.playing.col .goal{font-size:13px}
+  main.playing.col .play>.row:first-child{display:none}
+  main.playing.col .goal .ptime2{display:inline}
+  .ptime2{display:none;color:var(--sub);font-variant-numeric:tabular-nums;margin-left:6px}
   main.playing.col{justify-content:flex-start}
 </style>
 <div class="play hidden" id="play">
   <div class="row"><b style="font-size:17px">직접 풀어 보기</b><span class="ptimer" id="pTimer">00:00</span></div>
+  <div id="pOpts">
   <div class="row">
     <select id="tAP"><option value="0">오전</option><option value="1">오후</option></select>
     <select id="tH"></select><select id="tM"></select><select id="tS"></select>
@@ -100,11 +114,12 @@
   </div>
   <div class="row"><span style="font-size:14px;color:var(--sub)">미리 놓인 조각</span>
     <div class="seg" id="lvSeg"><button data-v="8">쉬움 8개</button><button data-v="5">보통 5개</button><button data-v="0">어려움 0개</button></div></div>
+  </div>
   <div class="goal" id="pGoal"></div>
   <div class="pmsg" id="pMsg"></div>
   <div class="row">
     <button id="pRot">돌리기</button><button id="pFlip">뒤집기</button><button id="pBack">빼기</button>
-    <button id="pHint">힌트</button><button id="pReset">처음부터</button><button id="pSolve">정답 보기</button>
+    <button id="pHint">힌트</button><button id="pReset">처음부터</button><button id="pSolve">정답 보기</button><button id="pOptBtn">시각·단계</button>
   </div>
   <div class="tray" id="tray"></div>
 </div>
@@ -442,8 +457,8 @@ function pSay(t,k){ var m=document.getElementById('pMsg'); m.textContent=t; m.cl
 var pTimer={start:0,el:0,run:false,done:false,id:null};
 function pfmt(ms){ var s=Math.floor(ms/1000); return String(Math.floor(s/60)).padStart(2,'0')+':'+String(s%60).padStart(2,'0'); }
 function pStart(){ if(pTimer.run||pTimer.done) return; pTimer.run=true; pTimer.start=Date.now()-pTimer.el;
-  pTimer.id=setInterval(function(){ pTimer.el=Date.now()-pTimer.start; document.getElementById('pTimer').textContent=pfmt(pTimer.el); },250); }
-function pStop(){ if(pTimer.run) pTimer.el=Date.now()-pTimer.start; pTimer.run=false; clearInterval(pTimer.id); document.getElementById('pTimer').textContent=pfmt(pTimer.el); }
+  pTimer.id=setInterval(function(){ pTimer.el=Date.now()-pTimer.start; document.getElementById('pTimer').textContent=pfmt(pTimer.el); var t2=document.getElementById('pTimer2'); if(t2) t2.textContent=pfmt(pTimer.el); },250); }
+function pStop(){ if(pTimer.run) pTimer.el=Date.now()-pTimer.start; pTimer.run=false; clearInterval(pTimer.id); document.getElementById('pTimer').textContent=pfmt(pTimer.el); var t2=document.getElementById('pTimer2'); if(t2) t2.textContent=pfmt(pTimer.el); }
 function pTargetTime(){ var h=+tH.value%12+(tAP.value==='1'?12:0); var d=new Date(); d.setHours(h,+tM.value,+tS.value,0); return d; }
 function pSetTime(d){ var t=timeParts(d); tAP.value=t.pm?'1':'0'; tH.value=t.h12; tM.value=t.m; tS.value=t.s; }
 function pCellsAt(st){ return st.cells.map(function(x){ return IDX[st.at[0]+x[0]][st.at[1]+x[1]]; }); }
@@ -461,14 +476,14 @@ function pNew(){
   var idx=PIECES.map(function(_,i){return i;}).sort(function(){return Math.random()-.5;}).slice(0,+LV);
   idx.forEach(function(p){ var st=plToState(full[p]); PZ.pieces[p].cells=st.cells; PZ.pieces[p].at=st.at; PZ.pieces[p].lock=true; });
   pSel=-1; pTimer.done=false; pStop(); pTimer.el=0; document.getElementById('pTimer').textContent='00:00';
-  document.getElementById('pGoal').innerHTML='목표: <b>'+(t.pm?'오후':'오전')+' '+t.h12+'시 '+t.m+'분 '+t.s+'초</b> 칸만 남기기';
+  document.getElementById('pGoal').innerHTML='목표: <b>'+(t.pm?'오후':'오전')+' '+t.h12+'시 '+t.m+'분 '+t.s+'초</b> 칸만 남기기<span class="ptime2" id="pTimer2">00:00</span>';
   document.querySelectorAll('#lvSeg button').forEach(function(b){ b.classList.toggle('on', b.dataset.v===LV); });
   markHoles(holes); pRender(); pSay('조각을 끌어다 판에 놓으세요. 조각을 누르면 고르고, 한 번 더 누르면 돌아가요.');
 }
 function pRender(){
   board.querySelectorAll('.upc').forEach(function(e){ e.remove(); });
   var tray=document.getElementById('tray'); tray.innerHTML='';
-  var TCS=Math.max(17, Math.floor(CS*0.36));
+  var narrowP=document.getElementById('main').classList.contains('col'); var TCS=Math.max(17, Math.floor(CS*(narrowP?0.5:0.36)));
   PZ.pieces.forEach(function(st,i){
     if (st.at){ var el=pieceEl(st.cells, CS, COLORS[i]); el.className='upc'+(st.lock?' lock':'')+(i===pSel?' sel':'');
       el.style.left=(st.at[1]*CS)+'px'; el.style.top=(st.at[0]*CS)+'px'; if(!st.lock) pDrag(el,i,CS); board.appendChild(el); }
@@ -539,6 +554,7 @@ function setMode(m){
   else { board.querySelectorAll('.upc').forEach(function(e){ e.remove(); }); pStop(); applyS(); if(cur){ markHoles(cur.holes); } }
 }
 document.getElementById('bPlay').onclick=function(){ setMode(MODE==='play'?'clock':'play'); };
+document.getElementById('pOptBtn').onclick=function(){ var o=document.getElementById('pOpts'); o.classList.toggle('open'); this.classList.toggle('on', o.classList.contains('open')); layout(); };
 
 // ===== 화면 크기 맞추기 =====
 function layout(){
@@ -548,7 +564,11 @@ function layout(){
     main.classList.toggle('col', !pw);
     var panel=document.getElementById('play'); panel.style.width = pw ? Math.min(420, W*0.36)+'px' : Math.min(W-8, 560)+'px';
     CS = pw ? Math.floor(Math.min((W-Math.min(420,W*0.36)-Math.min(64,Math.max(20,W*0.04))-40)/COLS, (H-32)/ROWS)) : Math.floor(Math.min((W-28)/COLS, (H*0.55)/ROWS));
-    CS=Math.max(20, Math.min(CS,110)); placeCells(); if (PZ) pRender(); return;
+    CS=Math.max(20, Math.min(CS,110)); placeCells(); if (PZ) pRender();
+    if (!pw && !document.getElementById('pOpts').classList.contains('open')){
+      var guard=0; while (main.scrollHeight>main.clientHeight+1 && CS>22 && guard++<40){ CS-=1; placeCells(); if (PZ) pRender(); }
+    }
+    return;
   }
   var sideOn=!document.getElementById('side').classList.contains('hidden');
   var wide = W/H > 1.15 || !sideOn;
